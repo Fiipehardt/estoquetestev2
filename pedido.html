@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Itens para Pedido</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #00bfa5;
+      --bg-dark: #121212;
+      --bg-card: #1e1e1e;
+      --text-main: #f5f5f5;
+      --text-muted: #b0bec5;
+      --border: #333;
+    }
+    
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      padding: 16px;
+      padding-bottom: 90px;
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--primary);
+      margin-bottom: 24px;
+      font-size: 1.5rem;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    
+    .timestamp {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .botoes-fixos {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-card);
+      padding: 15px;
+      display: flex;
+      gap: 10px;
+      box-shadow: 0 -4px 10px rgba(0,0,0,0.3);
+      justify-content: center;
+      z-index: 10;
+    }
+
+    button {
+      flex: 1;
+      max-width: 200px;
+      padding: 12px;
+      font-size: 1rem;
+      border: none;
+      background: var(--primary);
+      color: #000;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+    
+    .btn-voltar {
+      background: transparent;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+    
+    button:active {
+      opacity: 0.8;
+    }
+
+    .pedido-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .pedido-card {
+      background: var(--bg-card);
+      border-radius: 10px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-left: 4px solid #ff9800;
+    }
+    
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    
+    .card-ref {
+      font-weight: 600;
+      font-size: 1.1rem;
+    }
+    .card-vol {
+      background: #333;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.85rem;
+    }
+    
+    .card-details {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    
+    .card-pedir {
+      background: rgba(255, 152, 0, 0.1);
+      color: #ffb74d;
+      padding: 10px;
+      border-radius: 6px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 1.1rem;
+    }
+    
+    #empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      margin-top: 40px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Resumo do Pedido</h1>
+  <div class="top-bar">
+    <div class="timestamp" id="timestamp"></div>
+  </div>
+  
+  <div id="empty-state">
+    <p>Nenhum item precisa ser pedido.</p>
+  </div>
+  
+  <div class="pedido-list" id="pedido-list"></div>
+
+  <div class="botoes-fixos">
+    <button class="btn-voltar" onclick="window.location.href='index.html'">Voltar</button>
+    <button onclick="exportarPDF()">📥 Baixar PDF</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.33/jspdf.plugin.autotable.min.js"></script>
+  
+  <script>
+  document.getElementById("timestamp").innerText = "Gerado em: " + new Date().toLocaleString("pt-BR");
+
+  function aplicarArredondamento(referencia, quantidade) {
+    const excecoesMultiplo2 = [
+      "7100", "7104", "7106", "7107", "7108",
+      "7109", "7110", "7111", "7112", "7113"
+    ];
+
+    const final = referencia.split('.').pop();
+    const inicio = referencia.split('.')[0];
+
+    if (final === "01") {
+      if (excecoesMultiplo2.includes(inicio)) {
+        return Math.ceil(quantidade / 2) * 2;
+      }
+      return Math.ceil(quantidade / 6) * 6;
+    }
+
+    if (final === "04") {
+      return Math.ceil(quantidade / 4) * 4;
+    }
+
+    return quantidade;
+  }
+
+  const lista = JSON.parse(localStorage.getItem("itensParaPedido")) || [];
+  const container = document.getElementById("pedido-list");
+
+  if (lista.length === 0) {
+    document.getElementById("empty-state").style.display = "block";
+  } else {
+    lista.forEach(item => {
+      const qtdFinal = aplicarArredondamento(item.referencia, item.pedir);
+      const html = `
+        <div class="pedido-card">
+          <div class="card-header">
+            <span class="card-ref">${item.referencia}</span>
+            <span class="card-vol">${item.volume}</span>
+          </div>
+          <div class="card-details">
+            <span>Estoque Atual: <strong>${item.atual}</strong></span>
+            <span>Mínimo Ideal: <strong>${item.minimo}</strong></span>
+          </div>
+          <div class="card-pedir">
+            Pedir: ${qtdFinal}
+          </div>
+        </div>
+      `;
+      container.innerHTML += html;
+    });
+  }
+
+  async function exportarPDF() {
+    if (lista.length === 0) {
+      alert("Não há itens para exportar.");
+      return;
+    }
+    
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    doc.setFont("helvetica", "bold");
+    doc.text("Pedido de Estoque", 14, 16);
+    
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text("Gerado em: " + new Date().toLocaleString("pt-BR"), 14, 24);
+
+    const rows = lista.map(item => [
+      item.referencia,
+      item.volume,
+      item.atual,
+      item.minimo,
+      aplicarArredondamento(item.referencia, item.pedir)
+    ]);
+
+    doc.autoTable({
+      head: [["Referência", "Volume", "Atual", "Mínimo", "Qtd. a Pedir"]],
+      body: rows,
+      startY: 30,
+      theme: 'grid',
+      headStyles: { fillColor: [0, 191, 165] }
+    });
+
+    doc.save("pedido.pdf");
+  }
+</script>
+</body>
+</html>

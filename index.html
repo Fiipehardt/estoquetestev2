@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Estoque CP</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #00bfa5;
+      --primary-hover: #00897b;
+      --bg-dark: #121212;
+      --bg-card: #1e1e1e;
+      --bg-input: #2d2d2d;
+      --text-main: #f5f5f5;
+      --text-muted: #b0bec5;
+      --danger: #ff5252;
+    }
+    
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      padding: 20px;
+      padding-bottom: 90px; /* espaço pro botão fixo */
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--primary);
+      margin-bottom: 20px;
+      font-weight: 600;
+    }
+
+    .search-container {
+      position: sticky;
+      top: 0;
+      background: var(--bg-dark);
+      padding: 10px 0;
+      z-index: 10;
+    }
+
+    input[type="tel"], input[type="text"] {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #444;
+      border-radius: 8px;
+      background: var(--bg-input);
+      color: #fff;
+      font-size: 1rem;
+      padding: 14px;
+      transition: border-color 0.2s;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .item {
+      background: var(--bg-card);
+      padding: 16px;
+      margin-top: 12px;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      transition: transform 0.2s;
+      border-left: 4px solid var(--primary);
+    }
+
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .item-title {
+      font-weight: 600;
+      font-size: 1.1rem;
+    }
+    .item-volume {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      background: rgba(0, 191, 165, 0.1);
+      padding: 4px 8px;
+      border-radius: 4px;
+    }
+
+    .campo-edicao {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      background: #252525;
+      padding: 10px;
+      border-radius: 8px;
+    }
+    .campo-edicao input {
+      flex: 1;
+      padding: 10px;
+      font-size: 1.1rem;
+      text-align: center;
+    }
+    .campo-edicao label {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .botoes-fixos {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--bg-card);
+      padding: 15px;
+      display: flex;
+      gap: 10px;
+      box-shadow: 0 -4px 10px rgba(0,0,0,0.3);
+      justify-content: center;
+    }
+
+    .botoes-fixos button {
+      flex: 1;
+      max-width: 200px;
+      padding: 12px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.2s;
+    }
+    .btn-primario {
+      background: var(--primary);
+      color: #000;
+    }
+    .btn-perigo {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid var(--danger) !important;
+    }
+    button:active {
+      opacity: 0.8;
+    }
+
+    #toast {
+      visibility: hidden;
+      min-width: 200px;
+      background-color: #333;
+      color: #fff;
+      text-align: center;
+      border-radius: 8px;
+      padding: 12px;
+      position: fixed;
+      z-index: 1000;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 80px;
+      font-size: 0.9rem;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+      border: 1px solid var(--primary);
+      opacity: 0;
+      transition: opacity 0.3s, bottom 0.3s;
+    }
+    #toast.show {
+      visibility: visible;
+      opacity: 1;
+      bottom: 90px;
+    }
+    
+    .status-badge {
+      font-size: 0.8rem;
+      padding: 3px 6px;
+      border-radius: 4px;
+      background: #4caf50;
+      color: white;
+      margin-left: 8px;
+      display: inline-block;
+    }
+    
+    .filtros {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .filtros button {
+      background: var(--bg-input);
+      border: 1px solid #444;
+      color: var(--text-muted);
+      padding: 8px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .filtros button.active {
+      background: var(--primary);
+      color: #000;
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+
+<h1>Estoque CP</h1>
+
+<div class="search-container">
+  <input id="busca" type="text" placeholder="Buscar referência..." oninput="filtrar()" inputmode="search"/>
+  <div class="filtros" style="margin-top: 10px;">
+    <button id="btn-todos" class="active" onclick="setFiltro('todos')">Todos</button>
+    <button id="btn-conferidos" onclick="setFiltro('conferidos')">Conferidos (<span id="qtd-conferidos">0</span>)</button>
+  </div>
+</div>
+
+<div id="lista"></div>
+
+<div class="botoes-fixos">
+  <button class="btn-perigo" onclick="resetar()">🔄 Zerar</button>
+  <button class="btn-primario" onclick="abrirTabela()">📄 Ver Pedido</button>
+</div>
+
+<div id="toast">Estoque salvo!</div>
+
+<script src="dados.js"></script>
+
+<script>
+  let contagem = JSON.parse(localStorage.getItem("contagem") || '{}');
+  let filtroAtual = 'todos';
+
+  function atualizarContador() {
+    document.getElementById('qtd-conferidos').innerText = Object.keys(contagem).length;
+  }
+  
+  function setFiltro(tipo) {
+    filtroAtual = tipo;
+    document.getElementById('btn-todos').classList.remove('active');
+    document.getElementById('btn-conferidos').classList.remove('active');
+    document.getElementById('btn-' + tipo).classList.add('active');
+    
+    if (tipo === 'todos') {
+      document.getElementById('busca').value = '';
+    }
+    filtrar();
+  }
+
+  function renderItem(item) {
+    const atual = contagem[item.referencia];
+    const temEstoque = atual !== undefined;
+    
+    return `
+      <div class="item">
+        <div class="item-header">
+          <div class="item-title">
+            ${item.referencia}
+            ${temEstoque ? '<span class="status-badge">✓ Salvo</span>' : ''}
+          </div>
+          <div class="item-volume">${item.volume}</div>
+        </div>
+        
+        <div class="campo-edicao">
+          <label>Qtd:</label>
+          <input type="tel" pattern="[0-9]*" inputmode="numeric" 
+            placeholder="-"
+            value="${temEstoque ? atual : ''}" 
+            onchange="atualizarEstoque('${item.referencia}', this.value)"
+            onfocus="this.select()">
+        </div>
+      </div>
+    `;
+  }
+
+  function filtrar() {
+    const termo = document.getElementById('busca').value.toLowerCase().trim();
+    const termos = termo.split(/\s+/);
+    const container = document.getElementById('lista');
+    
+    let html = '';
+    let count = 0;
+    
+    if (!termo && filtroAtual === 'todos') {
+      container.innerHTML = '<p style="text-align:center; color:#888; margin-top:20px;">Digite algo para buscar os produtos.</p>';
+      return;
+    }
+
+    for (let i = 0; i < dados.length; i++) {
+      const item = dados[i];
+      const refLower = item.referencia.toLowerCase();
+      
+      if (filtroAtual === 'conferidos' && contagem[item.referencia] === undefined) {
+        continue;
+      }
+      
+      const matches = termos.every(t => refLower.includes(t));
+      
+      if (matches || filtroAtual === 'conferidos') {
+        if(filtroAtual === 'todos' && !matches) continue; 
+        
+        html += renderItem(item);
+        count++;
+        if (count > 50 && filtroAtual === 'todos') break;
+      }
+    }
+    
+    if (html === '') {
+      html = '<p style="text-align:center; color:#888; margin-top:20px;">Nenhum produto encontrado.</p>';
+    }
+    
+    container.innerHTML = html;
+  }
+
+  function mostrarToast(mensagem) {
+    const toast = document.getElementById("toast");
+    toast.innerText = mensagem;
+    toast.className = "show";
+    setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 2000);
+  }
+
+  function atualizarEstoque(ref, valor) {
+    if (valor.trim() === '') {
+      delete contagem[ref];
+    } else {
+      contagem[ref] = parseInt(valor) || 0;
+    }
+    localStorage.setItem("contagem", JSON.stringify(contagem));
+    atualizarContador();
+    mostrarToast(valor.trim() === '' ? "Removido!" : "Salvo!");
+    
+    // Atualiza a view pra mostrar a tag de Salvo
+    filtrar();
+  }
+
+  function resetar() {
+    if (confirm("Deseja realmente ZERAR todo o levantamento?")) {
+      contagem = {};
+      localStorage.removeItem("contagem");
+      document.getElementById('busca').value = '';
+      atualizarContador();
+      filtrar();
+      mostrarToast("Tudo zerado!");
+    }
+  }
+
+  function abrirTabela() {
+    let lista = [];
+    for (const ref in contagem) {
+      const item = dados.find(i => i.referencia === ref);
+      if (!item) continue;
+      const atual = contagem[ref];
+      const minimo = item.estoque_minimo;
+      const pedir = minimo - atual;
+      if (pedir > 0) {
+        lista.push({
+          referencia: ref,
+          volume: item.volume,
+          atual: atual,
+          minimo: minimo,
+          pedir: pedir
+        });
+      }
+    }
+    if (lista.length === 0) {
+      alert("Com base no levantamento, nenhum item atingiu o estoque mínimo para pedido.");
+      return;
+    }
+    localStorage.setItem("itensParaPedido", JSON.stringify(lista));
+    window.location.href = "pedido.html";
+  }
+
+  atualizarContador();
+  filtrar();
+</script>
+</body>
+</html>
